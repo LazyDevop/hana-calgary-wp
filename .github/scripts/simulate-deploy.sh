@@ -38,7 +38,7 @@ cleanup() {
 		echo "---- derniers journaux WordPress ----"
 		dc logs --tail=80 wordpress || true
 	fi
-	[ -f "$SIM/.env" ] && dc down -v --remove-orphans > /dev/null 2>&1 || true
+	if [ -f "$SIM/.env" ]; then dc down -v --remove-orphans > /dev/null 2>&1 || true; fi
 	docker image rm "$IMAGE_REPO:sim-1" "$IMAGE_REPO:sim-2" "$IMAGE_REPO:sim-broken" > /dev/null 2>&1 || true
 	exit "$status"
 }
@@ -127,7 +127,8 @@ step "3. Mise à jour vers sim-2, avec sauvegarde de la base"
 "${DEPLOY[@]}" "$SIM" sim-2 "$URL" yes
 [ "$(env_tag)" = sim-2 ] || fail "IMAGE_TAG devrait valoir sim-2"
 backup="$(find "$SIM/backups" -name 'db-*.sql.gz' 2>/dev/null | head -n1)"
-[ -n "$backup" ] && [ "$(gzip -dc "$backup" | grep -c 'CREATE TABLE')" -gt 10 ] || fail "sauvegarde absente ou vide"
+[ -n "$backup" ] || fail "aucune sauvegarde créée"
+[ "$(gzip -dc "$backup" | grep -c 'CREATE TABLE')" -gt 10 ] || fail "sauvegarde vide ou incomplète"
 ok "sauvegarde créée : $(basename "$backup")"
 [ "$(http_code "$URL/simulation/")" = 200 ] || fail "la page créée avant la mise à jour a disparu"
 ok "base conservée (page créée avant la mise à jour toujours en ligne)"
