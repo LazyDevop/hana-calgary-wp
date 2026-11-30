@@ -7,7 +7,7 @@ name: hana-${HANA_ENV:?HANA_ENV manquant dans .env}
 
 services:
   wordpress:
-    image: ghcr.io/lazydevop/hana-calgary-wp:${IMAGE_TAG:?IMAGE_TAG manquant dans .env}
+    image: ${IMAGE_REPO:-ghcr.io/lazydevop/hana-calgary-wp}:${IMAGE_TAG:?IMAGE_TAG manquant dans .env}
     restart: unless-stopped
     depends_on:
       db:

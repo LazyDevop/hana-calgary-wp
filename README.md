@@ -6,11 +6,35 @@ Le site est livré sous forme d'**image Docker** construite par **GitHub Actions
 
 | Action | Résultat |
 |---|---|
-| Pull request | vérifications + construction de l'image (rien n'est publié) |
-| Push sur `main` | image publiée + déploiement sur le **staging** `dev.hanacalgary.ca` |
-| Tag `vX.Y.Z` | image publiée + sauvegarde de la base + déploiement en **production** |
+| Pull request | vérifications + image + **simulation du déploiement** (rien n'est publié) |
+| Push sur `main` | idem + image publiée (GHCR, Docker Hub si configuré) + déploiement **staging** `dev.hanacalgary.ca` |
+| Tag `vX.Y.Z` | idem + sauvegarde de la base + déploiement en **production** |
+
+Les déploiements ne s'exécutent que si les variables `DEPLOY_STAGING` / `DEPLOY_PRODUCTION`
+valent `true` (voir plus bas) : tant qu'elles ne sont pas définies, le pipeline s'arrête après
+la simulation et la publication de l'image.
 
 Si le site ne répond pas après un déploiement, le script revient automatiquement à la version précédente.
+
+## Simulation du déploiement
+
+À chaque exécution, `.github/scripts/simulate-deploy.sh` monte un « faux VPS » sur la machine
+GitHub (même `docker-compose.yml`, même `deploy/remote-deploy.sh` que sur le vrai VPS) et vérifie :
+
+1. premier déploiement, installation de WordPress, activation du thème et de tous les plugins ;
+2. pages et permaliens (200), page inexistante (404), en-tête `noindex`, e-mails bloqués,
+   écriture dans les médias ;
+3. mise à jour vers une nouvelle version **avec sauvegarde** : base et médias conservés ;
+4. déploiement d'une version volontairement cassée : le **retour arrière automatique** doit
+   remettre la version précédente en ligne ;
+5. aucune erreur PHP fatale dans les journaux.
+
+L'image n'est publiée que si la simulation réussit. Pour la lancer sur un poste avec Docker :
+
+```bash
+docker build -f docker/Dockerfile -t hana-sim:local .
+bash .github/scripts/simulate-deploy.sh hana-sim local     # site de test sur http://localhost:8089
+```
 
 ## Contenu du dépôt
 
@@ -90,6 +114,19 @@ Créer les environnements `staging` et `production` (pour `production`, activer
 | Secret | `SSH_KNOWN_HOSTS` | sortie de `ssh-keyscan` | idem |
 
 Le jeton d'accès au registre d'images est fourni automatiquement par GitHub (`GITHUB_TOKEN`).
+
+Au niveau du **dépôt** (Settings → Secrets and variables → Actions) :
+
+| Type | Nom | Valeur |
+|---|---|---|
+| Variable | `DEPLOY_STAGING` | `true` quand le staging est prêt sur le VPS |
+| Variable | `DEPLOY_PRODUCTION` | `true` quand la production est prête |
+| Variable | `DOCKERHUB_USERNAME` | facultatif : nom du compte Docker Hub (active la publication) |
+| Secret | `DOCKERHUB_TOKEN` | jeton Docker Hub (Account settings → Personal access tokens, droits *Read & Write*) |
+
+Avec Docker Hub, l'image est publiée sous `<compte>/hana-calgary-wp`. Pour que le VPS la
+récupère depuis Docker Hub plutôt que GitHub, mettre `IMAGE_REPO=<compte>/hana-calgary-wp`
+dans son `.env`.
 
 ## Garde-fous du staging
 
