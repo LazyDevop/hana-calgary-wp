@@ -16,6 +16,9 @@ RUN sh /tmp/build/fetch-components.sh /build/wordpress "$WP_VERSION" "$WP_LOCALE
 # Code maison (plugins, mu-plugins) + configuration
 COPY wp-content/ /build/wordpress/wp-content/
 COPY docker/wp-config.php /build/wordpress/wp-config.php
+# Règles de permaliens : l'image officielle les place dans /usr/src/wordpress/.htaccess,
+# que l'on remplace ci-dessous ; sans elles, toutes les pages sauf l'accueil renvoient 404.
+COPY docker/htaccess /build/wordpress/.htaccess
 
 # --- Étape 2 : image finale ---
 FROM ${BASE_IMAGE}
